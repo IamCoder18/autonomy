@@ -42,6 +42,7 @@ public final class StateMachine {
     private boolean finished = false;
     private long startNanos = 0L;
     private long stateStartNanos = 0L;
+    private long currentLoops = 0L;
 
     /**
      * One level of the route being run.
@@ -283,6 +284,95 @@ public final class StateMachine {
     }
 
     /**
+     * How many iterations {@link #currentState()} has looped since it was entered, or {@code 0}
+     * when no state is active.
+     *
+     * <p>For telling a state that is working from one that ended immediately: a wait that was
+     * supposed to hold a mechanism for a second and instead loops once is the shape of
+     * "the step never really ran", and it is invisible in the elapsed time alone.
+     */
+    public long currentStateLoops() {
+        return currentState() == null ? 0L : currentLoops;
+    }
+
+    /**
+     * The leaf states running right now, flattened through any {@link Parallel} branches.
+     *
+     * <p>For a sequential route this is just {@link #currentState()} in a list. Inside a
+     * parallel group it is one entry per branch still running -- a branch that has finished
+     * drops out -- so a Driver Station line can name everything the robot is doing at once
+     * instead of only the group.
+     *
+     * @return an unmodifiable list, empty when no state is active
+     */
+    public List<State> currentLeaves() {
+        if (currentState() == null) {
+            return Collections.emptyList();
+        }
+        State current = currentState();
+        if (current instanceof Parallel) {
+            List<State> leaves = new ArrayList<>();
+            for (StateMachine branch : ((Parallel) current).branches()) {
+                leaves.addAll(branch.currentLeaves());
+            }
+            return Collections.unmodifiableList(leaves);
+        }
+        return Collections.singletonList(current);
+    }
+
+    /**
+     * The route as a numbered tree, one line per state, groups indented under their number:
+     *
+     * <pre>
+     * Route (5 steps)
+     * 1. Drive (submachine)
+     *     1.1 Forward
+     *     1.2 Strafe
+     * 2. Shoot (parallel)
+     *     2.1 SpinUp
+     *     2.2 FeedWindow
+     * </pre>
+     *
+     * <p>For printing once, before the match starts -- from an OpMode's init hook, say -- so
+     * the route that is about to run can be checked against the route that was meant to run,
+     * while there is still time to fix it. Built by hand rather than with
+     * {@code String.join}, which is Android API 26; see
+     * {@code String.join} note in {@code StateMachineOpMode}.
+     *
+     * @return the route tree, with no trailing newline
+     */
+    public String describeRoute() {
+        StringBuilder text = new StringBuilder();
+        text.append("Route (").append(stepCount).append(" steps)");
+        describeInto(text, states, "", 0);
+        return text.toString();
+    }
+
+    private static void describeInto(
+            StringBuilder text, List<State> states, String prefix, int depth) {
+        for (int i = 0; i < states.size(); i++) {
+            State state = states.get(i);
+            String label = prefix.isEmpty() ? Integer.toString(i + 1) : prefix + "." + (i + 1);
+            text.append('\n');
+            for (int d = 0; d < depth; d++) {
+                text.append("    ");
+            }
+            text.append(label).append(". ").append(state.name());
+            List<State> children = null;
+            if (state instanceof Submachine) {
+                text.append(" (submachine)");
+                children = ((Submachine) state).children();
+            } else if (state instanceof Parallel) {
+                text.append(" (parallel)");
+                children = ((Parallel) state).children();
+            }
+            if (children != null) {
+                describeInto(text, children, label, depth + 1);
+            }
+        }
+    }
+
+    /**
      * One OpMode iteration: every active level does its per-iteration work, then the deepest
      * running state is checked and, if it or an enclosing group is finished, retired.
      */
@@ -294,6 +384,7 @@ public final class StateMachine {
 
         State leaf = currentState();
         leaf.loop();
+        currentLoops++;
 
         boolean leafDone = isDone(leaf);
         if (leafDone) {
@@ -418,6 +509,7 @@ public final class StateMachine {
                 // pre-entry reset, before init(), for the same reason a Submachine does.
                 ((Parallel) next).prepareForEntry();
                 stateStartNanos = nanoTime.getAsLong();
+                currentLoops = 0L;
                 next.init();
                 return;
             }
@@ -425,6 +517,7 @@ public final class StateMachine {
             // Stamped before init(), as a flat route has always done, so time a state spends
             // being set up is still reported as time spent in that state.
             stateStartNanos = nanoTime.getAsLong();
+            currentLoops = 0L;
             next.init();
             return;
         }

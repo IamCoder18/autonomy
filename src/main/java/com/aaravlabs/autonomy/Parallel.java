@@ -308,6 +308,11 @@ public class Parallel implements State {
         return children;
     }
 
+    /** The branch machines, or empty before entry. Package private, for the enclosing machine. */
+    final List<StateMachine> branches() {
+        return branches == null ? Collections.emptyList() : branches;
+    }
+
     /** How many non-group states this group holds, directly or nested. */
     final int stepCount() {
         return steps;

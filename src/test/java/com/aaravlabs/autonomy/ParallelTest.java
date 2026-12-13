@@ -200,6 +200,55 @@ class ParallelTest {
                 () -> new Parallel(null, RecordingState.lasting("a", log, 1)));
     }
 
+    @Test
+    @DisplayName("current leaves name every running branch, and a finished branch drops out")
+    void currentLeavesFlattenBranches() {
+        StateMachine machine = new StateMachine(
+                new Parallel("p",
+                        RecordingState.lasting("a", log, 1),
+                        new RecordingSubmachine("g", log,
+                                RecordingState.lasting("s1", log, 1),
+                                RecordingState.lasting("s2", log, 100))));
+
+        machine.start();
+        assertEquals(Arrays.asList("a", "s1"), names(machine.currentLeaves()));
+
+        machine.update();
+        assertEquals(Arrays.asList("s2"), names(machine.currentLeaves()));
+    }
+
+    @Test
+    @DisplayName("the route describes as a numbered tree, groups indented under their number")
+    void describeRouteRendersTheTree() {
+        StateMachine machine = new StateMachine(
+                RecordingState.lasting("a", log, 1),
+                new Submachine("grp", Arrays.asList(
+                        RecordingState.lasting("b", log, 1),
+                        new Parallel("par",
+                                RecordingState.lasting("c", log, 1),
+                                RecordingState.lasting("d", log, 1)))),
+                RecordingState.lasting("e", log, 1));
+
+        assertEquals(
+                "Route (5 steps)\n"
+                        + "1. a\n"
+                        + "2. grp (submachine)\n"
+                        + "    2.1. b\n"
+                        + "    2.2. par (parallel)\n"
+                        + "        2.2.1. c\n"
+                        + "        2.2.2. d\n"
+                        + "3. e",
+                machine.describeRoute());
+    }
+
+    private static List<String> names(List<State> states) {
+        List<String> out = new ArrayList<>();
+        for (State state : states) {
+            out.add(state.name());
+        }
+        return out;
+    }
+
     /** A group that starts its own timer on entry and leaves when it runs out. */
     private class TimedParallel extends Parallel {
 

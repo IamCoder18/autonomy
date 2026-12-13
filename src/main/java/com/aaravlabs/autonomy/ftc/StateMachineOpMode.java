@@ -215,11 +215,12 @@ public abstract class StateMachineOpMode extends SafeOpMode {
         } else {
             telemetry.addData("Auto", "%d/%d", machine.currentIndex() + 1, machine.size());
             telemetry.addData("Step", "%d/%d", machine.currentStepIndex() + 1, machine.stepCount());
-            telemetry.addData("State", current.name());
+            telemetry.addData("State", leafNames(machine));
             if (machine.depth() > 1) {
                 telemetry.addData("Phase", phaseLabel(machine));
             }
             telemetry.addData("State time", "%.2f s", machine.currentStateElapsedSeconds());
+            telemetry.addData("State loops", machine.currentStateLoops());
         }
         if (!statesMissingAnEndCondition.isEmpty()) {
             // Reported for the rest of the run, not just while the offending state is current,
@@ -230,6 +231,25 @@ public abstract class StateMachineOpMode extends SafeOpMode {
         }
         telemetry.addData("Auto time", "%.2f s", machine.elapsedSeconds());
         telemetry.update();
+    }
+
+    /**
+     * The names of everything running right now, joined with " + ": one name for a sequential
+     * step, one per branch inside a {@code Parallel}.
+     *
+     * <p>Built by hand rather than with {@code String.join}, for the same API 24/25 reason as
+     * {@link #joinNames}.
+     */
+    private static String leafNames(StateMachine machine) {
+        List<State> leaves = machine.currentLeaves();
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < leaves.size(); i++) {
+            if (i > 0) {
+                names.append(" + ");
+            }
+            names.append(leaves.get(i).name());
+        }
+        return names.toString();
     }
 
     /**

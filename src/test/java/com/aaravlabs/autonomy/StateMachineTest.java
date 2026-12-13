@@ -330,6 +330,38 @@ class StateMachineTest {
         }
     }
 
+    @Test
+    @DisplayName("counts the loops of the current state, resetting on every transition")
+    void countsLoopsPerState() {
+        StateMachine machine =
+                new StateMachine(RecordingState.lasting("a", log, 3), RecordingState.lasting("b", log, 1));
+
+        machine.start();
+        assertEquals(0, machine.currentStateLoops());
+
+        machine.update();
+        assertEquals(1, machine.currentStateLoops());
+        machine.update();
+        assertEquals(2, machine.currentStateLoops());
+
+        machine.update();
+        assertEquals("b", machine.currentState().name());
+        assertEquals(0, machine.currentStateLoops());
+
+        machine.update();
+        assertTrue(machine.isFinished());
+        assertEquals(0, machine.currentStateLoops());
+    }
+
+    @Test
+    @DisplayName("describes a flat route as a numbered list")
+    void describeRouteFlat() {
+        StateMachine machine =
+                new StateMachine(RecordingState.lasting("a", log, 1), RecordingState.lasting("b", log, 1));
+
+        assertEquals("Route (2 steps)\n1. a\n2. b", machine.describeRoute());
+    }
+
     private static void runToCompletion(StateMachine machine) {
         machine.start();
         for (int guard = 0; guard < 1000 && !machine.isFinished(); guard++) {
