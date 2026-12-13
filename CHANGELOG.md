@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`Parallel` runs states at the same time.** Its children all start together, each
+  advances on every iteration, and the group ends when its last child ends -- so a wheel
+  can spin up while a feed runs, instead of the overlap being smuggled through work an
+  earlier sequential step latched. Branches may be `Submachine`s, and groups nest in
+  either direction. An exit condition (constructor or `exitWhen`) stops every branch
+  still running.
+- **`InstantState` does its work once on entry and ends.** For steps that are an action
+  rather than a duration -- set a servo, latch an override, publish a command -- that
+  could previously only be hand-rolled against `AbstractState`'s documented contract.
+
 ## [0.2.1] - 2026-10-25
 
 ### Added

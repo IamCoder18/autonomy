@@ -389,7 +389,13 @@ public class Submachine implements State {
         return count;
     }
 
-    private static int stepsIn(State state) {
-        return state instanceof Submachine ? ((Submachine) state).steps : 1;
+    static int stepsIn(State state) {
+        if (state instanceof Submachine) {
+            return ((Submachine) state).steps;
+        }
+        if (state instanceof Parallel) {
+            return ((Parallel) state).stepCount();
+        }
+        return 1;
     }
 }

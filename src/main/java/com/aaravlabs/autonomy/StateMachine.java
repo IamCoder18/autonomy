@@ -10,7 +10,9 @@ import java.util.function.LongSupplier;
 
 /**
  * Runs a fixed sequence of {@link State}s, one after another, driven one OpMode iteration at a
- * time. States may be grouped into {@link Submachine}s, nested to any depth.
+ * time. States may be grouped into {@link Submachine}s, which run their children in order, or
+ * into {@link Parallel} groups, which run theirs at the same time. Groups nest to any depth,
+ * in either direction.
  *
  * <p>Per {@link #update()} it runs the active state's {@code loop()}, then checks that state's end
  * condition. When the condition is met it calls {@code stop()} and, if there is another state,
@@ -67,7 +69,7 @@ public final class StateMachine {
             for (int i = 0; i < children.size(); i++) {
                 leafOffsets[i] = next;
                 State child = children.get(i);
-                next += child instanceof Submachine ? ((Submachine) child).stepCount() : 1;
+                next += Submachine.stepsIn(child);
             }
         }
     }
@@ -206,7 +208,9 @@ public final class StateMachine {
      * ends.
      *
      * <p>Always a non-group state: when the active state is a {@link Submachine}, the runner is
-     * already inside it and this returns the step it is running.
+     * already inside it and this returns the step it is running. A {@link Parallel} is the one
+     * exception -- it returns itself, because several of its branches may be running at once
+     * and there is no single step to name.
      */
     public State currentState() {
         if (!started || finished) {
@@ -406,6 +410,16 @@ public final class StateMachine {
                 stack.add(new Frame(group, group.children(), parent.leafOffsets[parent.index]));
                 level = stack.size() - 1;
                 continue;
+            }
+
+            if (next instanceof Parallel) {
+                // A parallel group is a leaf as far as this machine is concerned: it drives
+                // its own branches, so there is no frame to push. It still gets the group's
+                // pre-entry reset, before init(), for the same reason a Submachine does.
+                ((Parallel) next).prepareForEntry();
+                stateStartNanos = nanoTime.getAsLong();
+                next.init();
+                return;
             }
 
             // Stamped before init(), as a flat route has always done, so time a state spends
