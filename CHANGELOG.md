@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- **`UntilState` waits for a condition.** The companion to `WaitState` for steps whose
+  next move depends on the world -- a wheel at speed, a sensor seeing game pieces. The
+  bounded constructors end it on the condition or a timeout, whichever comes first, so a
+  wait on something that never happens cannot freeze the routine.
+- **Runner transparency.** `StateMachine` reports how many iterations the current state
+  has looped (`currentStateLoops()`, reset on every transition -- the tell for a state
+  that ended immediately instead of working) and every leaf running inside a `Parallel`
+  (`currentLeaves()`, finished branches dropping out). `describeRoute()` renders the
+  whole route as a numbered tree for printing before the match. The FTC OpMode's
+  telemetry now names all running leaves (`SpinUp + FeedWindow`) and adds a
+  `State loops` line.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
